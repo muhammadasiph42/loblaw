@@ -44,8 +44,12 @@ class AuthorServiceTest {
 
     @Test
     void returnsEmptyHistoryWhenUserResponseIsNull() {
-        mockServer.expect(requestTo(API_BASE_URL + "/article_users?username=alice&page=1"))
+        mockServer.expect(requestTo(API_BASE_URL + "/article_users?username=alice"))
                 .andRespond(withSuccess("null", MediaType.APPLICATION_JSON));
+        mockServer.expect(requestTo(API_BASE_URL + "/articles?author=alice&page=1"))
+                .andRespond(withSuccess("""
+                        {"total_pages":1,"data":[]}
+                        """, MediaType.APPLICATION_JSON));
 
         assertThat(authorService.getAuthorHistory("alice")).isEmpty();
         mockServer.verify();
@@ -53,9 +57,13 @@ class AuthorServiceTest {
 
     @Test
     void returnsEmptyHistoryWhenUserDataIsEmpty() {
-        mockServer.expect(requestTo(API_BASE_URL + "/article_users?username=alice&page=1"))
+        mockServer.expect(requestTo(API_BASE_URL + "/article_users?username=alice"))
                 .andRespond(withSuccess("""
-                        {"total_pages":2,"data":[]}
+                        {"data":[]}
+                        """, MediaType.APPLICATION_JSON));
+        mockServer.expect(requestTo(API_BASE_URL + "/articles?author=alice&page=1"))
+                .andRespond(withSuccess("""
+                        {"total_pages":1,"data":[]}
                         """, MediaType.APPLICATION_JSON));
 
         assertThat(authorService.getAuthorHistory("alice")).isEmpty();
@@ -64,20 +72,24 @@ class AuthorServiceTest {
 
     @Test
     void handlesMissingPaginationMetadata() {
-        mockServer.expect(requestTo(API_BASE_URL + "/article_users?username=alice&page=1"))
+        mockServer.expect(requestTo(API_BASE_URL + "/article_users?username=alice"))
                 .andRespond(withSuccess("""
                         {"data":[{"about":"Author bio"}]}
                         """, MediaType.APPLICATION_JSON));
+        mockServer.expect(requestTo(API_BASE_URL + "/articles?author=alice&page=1"))
+                .andRespond(withSuccess("""
+                        {"data":[{"title":"Only page"}]}
+                        """, MediaType.APPLICATION_JSON));
 
-        assertThat(authorService.getAuthorHistory("alice")).containsExactly("Author bio");
+        assertThat(authorService.getAuthorHistory("alice")).containsExactly("Author bio", "Only page");
         mockServer.verify();
     }
 
     @Test
     void handlesNullArticleResponse() {
-        mockServer.expect(requestTo(API_BASE_URL + "/article_users?username=alice&page=1"))
+        mockServer.expect(requestTo(API_BASE_URL + "/article_users?username=alice"))
                 .andRespond(withSuccess("""
-                        {"total_pages":1,"data":[{"about":"Author bio"}]}
+                        {"data":[{"about":"Author bio"}]}
                         """, MediaType.APPLICATION_JSON));
         mockServer.expect(requestTo(API_BASE_URL + "/articles?author=alice&page=1"))
                 .andRespond(withSuccess("null", MediaType.APPLICATION_JSON));
@@ -88,13 +100,13 @@ class AuthorServiceTest {
 
     @Test
     void skipsNullEntriesAndCollectsAboutAndArticleTitlesAcrossPages() {
-        mockServer.expect(requestTo(API_BASE_URL + "/article_users?username=alice&page=1"))
+        mockServer.expect(requestTo(API_BASE_URL + "/article_users?username=alice"))
                 .andRespond(withSuccess("""
-                        {"total_pages":2,"data":[null,{"about":"Author bio"},{"about":"  "}]}
+                        {"data":[null,{"about":"Author bio"},{"about":"  "}]}
                         """, MediaType.APPLICATION_JSON));
         mockServer.expect(requestTo(API_BASE_URL + "/articles?author=alice&page=1"))
                 .andRespond(withSuccess("""
-                        {"data":[null,{"title":"Article title"},{"title":"","story_title":"Story title"}]}
+                        {"total_pages":2,"data":[null,{"title":"Article title"},{"title":"","story_title":"Story title"}]}
                         """, MediaType.APPLICATION_JSON));
         mockServer.expect(requestTo(API_BASE_URL + "/articles?author=alice&page=2"))
                 .andRespond(withSuccess("""
@@ -103,6 +115,21 @@ class AuthorServiceTest {
 
         assertThat(authorService.getAuthorHistory("alice"))
                 .containsExactly("Author bio", "Article title", "Story title", "Second story");
+        mockServer.verify();
+    }
+
+    @Test
+    void returnsArticlesEvenWhenUserNotFound() {
+        mockServer.expect(requestTo(API_BASE_URL + "/article_users?username=alice"))
+                .andRespond(withSuccess("""
+                        {"data":[]}
+                        """, MediaType.APPLICATION_JSON));
+        mockServer.expect(requestTo(API_BASE_URL + "/articles?author=alice&page=1"))
+                .andRespond(withSuccess("""
+                        {"total_pages":1,"data":[{"title":"Orphan article"}]}
+                        """, MediaType.APPLICATION_JSON));
+
+        assertThat(authorService.getAuthorHistory("alice")).containsExactly("Orphan article");
         mockServer.verify();
     }
 }

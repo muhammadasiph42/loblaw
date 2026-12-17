@@ -37,21 +37,19 @@ public class AuthorService {
         PagedResponse<ArticleUser> articleUserResp = restClient.get()
                 .uri(uriBuilder -> uriBuilder.path("/article_users")
                         .queryParam("username", authorName)
-                        .queryParam("page", 1)
                         .build())
                 .retrieve()
                 .body(ARTICLE_USER_RESPONSE_TYPE);
-        if (articleUserResp == null || articleUserResp.data() == null || articleUserResp.data().isEmpty()) {
-            return authorHistory;
-        }
+        if (articleUserResp != null && articleUserResp.data() != null) {
 
-        for (ArticleUser articleUser : articleUserResp.data()) {
-            if (articleUser != null && StringUtils.hasText(articleUser.about())) {
-                authorHistory.add(articleUser.about());
+            for (ArticleUser articleUser : articleUserResp.data()) {
+                if (articleUser != null && StringUtils.hasText(articleUser.about())) {
+                    authorHistory.add(articleUser.about());
+                }
             }
         }
 
-        int totalPages = articleUserResp.totalPages() == null ? 0 : Math.max(articleUserResp.totalPages(), 0);
+        int totalPages = 1;
         for (int page = 1; page <= totalPages; page++) {
             int requestedPage = page;
             PagedResponse<Article> articleResp = restClient.get()
@@ -62,6 +60,7 @@ public class AuthorService {
                     .retrieve()
                     .body(ARTICLE_RESPONSE_TYPE);
             if (articleResp != null && articleResp.data() != null) {
+                totalPages = articleResp.totalPages() == null ? 0 : articleResp.totalPages();
                 for (Article article : articleResp.data()) {
                     if (article == null) {
                         continue;
