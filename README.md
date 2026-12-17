@@ -25,8 +25,14 @@ GET /author/history?authorName={authorName}
 
 For example, with the application running locally:
 
+```text
+http://localhost:8080/author/history?authorName=epaga
+```
+
+Or call it with curl:
+
 ```shell
-GET /author/history?authorName=epaga
+curl "http://localhost:8080/author/history?authorName=epaga"
 ```
 
 ## Assessment notes
